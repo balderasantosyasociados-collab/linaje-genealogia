@@ -3,6 +3,8 @@ package com.example
 import com.example.data.local.PersonEntity
 import com.example.data.local.PrivacyLevel
 import com.example.data.local.StarterTreeSeeder
+import com.example.domain.genealogy.AdvancedSearchFilter
+import com.example.domain.genealogy.AutonomousTreeLinkerEngine
 import com.example.domain.genealogy.DatabaseExportEngine
 import com.example.domain.genealogy.DnaCentimorganEngine
 import com.example.domain.genealogy.GedcomEngine
@@ -56,6 +58,42 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun advancedSearch_matchesNationalityAddressBirthplaceAndRelatives() {
+        val bundle = StarterTreeSeeder.buildStarterData()
+
+        val byNatAndPlace = PhoneticSearchEngine.searchAdvanced(
+            filter = AdvancedSearchFilter(
+                nationality = "Dominicana",
+                birthPlace = "La Vega"
+            ),
+            persons = bundle.persons,
+            families = bundle.families,
+            children = bundle.children,
+            maskLiving = false
+        )
+        assertTrue(byNatAndPlace.isNotEmpty())
+        assertTrue(byNatAndPlace.all { it.person.nationality.contains("Dominicana", true) })
+
+        val byAddress = PhoneticSearchEngine.searchAdvanced(
+            filter = AdvancedSearchFilter(addressOrLocation = "Calle El Conde"),
+            persons = bundle.persons,
+            families = bundle.families,
+            children = bundle.children,
+            maskLiving = false
+        )
+        assertTrue(byAddress.any { it.person.id == "p_3" })
+
+        val byAuntUncle = PhoneticSearchEngine.searchAdvanced(
+            filter = AdvancedSearchFilter(relativeNameQuery = "Lucía Beatriz"),
+            persons = bundle.persons,
+            families = bundle.families,
+            children = bundle.children,
+            maskLiving = false
+        )
+        assertTrue(byAuntUncle.any { it.person.id == "p_8" })
+    }
+
+    @Test
     fun phoneticSearch_matchesJoseAndJosef_andDetectsDuplicates() {
         val p1 = PersonEntity(
             id = "dup_1",
@@ -84,7 +122,7 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun kinshipGraph_calculatesGrandfatherAndGrandchild_andBuildsLayouts() {
+    fun kinshipGraph_supportsMultiSpouseExtendedRelativesAndLayouts() {
         val bundle = StarterTreeSeeder.buildStarterData()
         val res = KinshipGraphEngine.calculateKinship(
             personAId = "p_8",
@@ -95,6 +133,18 @@ class ExampleUnitTest {
         )
         assertTrue(res.relationshipLabel.contains("abuelo", ignoreCase = true))
         assertEquals(2, res.degreesOfSeparation)
+
+        // p_5 (father) has 2 wives; p_7 (mother) has 2 husbands
+        val fatherRels = KinshipGraphEngine.resolveExtendedRelatives("p_5", bundle.persons, bundle.families, bundle.children)
+        assertEquals(2, fatherRels.spouses.size)
+
+        val motherRels = KinshipGraphEngine.resolveExtendedRelatives("p_7", bundle.persons, bundle.families, bundle.children)
+        assertEquals(2, motherRels.spouses.size)
+
+        // p_8 has half-sibling p_13 and aunt Lucía Beatriz (p_7)
+        val childRels = KinshipGraphEngine.resolveExtendedRelatives("p_8", bundle.persons, bundle.families, bundle.children)
+        assertTrue(childRels.siblings.any { it.first.id == "p_13" && it.second })
+        assertTrue(childRels.auntsUncles.any { it.id == "p_7" })
 
         val graphLayout = KinshipGraphEngine.buildConnectedTreeLayout(
             rootId = "p_8",
@@ -113,6 +163,28 @@ class ExampleUnitTest {
         )
         assertTrue(fan.any { it.ringIndex == 0 && it.person.id == "p_11" })
         assertTrue(fan.any { it.ringIndex >= 1 })
+    }
+
+    @Test
+    fun autonomousTreeLinker_discoversBranchesAndCrossTreeLinks() {
+        val bundle = StarterTreeSeeder.buildStarterData()
+        val branches = AutonomousTreeLinkerEngine.discoverTreeBranches(bundle.persons)
+        assertTrue(branches.size >= 3)
+
+        val extParsed = GedcomEngine.parseGedcom(
+            AutonomousTreeLinkerEngine.SAMPLE_EXTERNAL_TREES.first().gedcomPayload,
+            AutonomousTreeLinkerEngine.SAMPLE_EXTERNAL_TREES.first().title
+        )
+        val combinedPersons = bundle.persons + extParsed.persons
+        val combinedFamilies = bundle.families + extParsed.families
+        val combinedChildren = bundle.children + extParsed.children
+
+        val proposals = AutonomousTreeLinkerEngine.discoverAutonomousLinks(
+            persons = combinedPersons,
+            families = combinedFamilies,
+            children = combinedChildren
+        )
+        assertTrue("Expected cross-tree autonomous link proposals", proposals.isNotEmpty())
     }
 
     @Test

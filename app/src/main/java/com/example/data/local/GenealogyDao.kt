@@ -96,6 +96,9 @@ interface GenealogyDao {
     @Query("DELETE FROM sources WHERE personId = :personId")
     suspend fun deleteSourcesForPerson(personId: String)
 
+    @Query("DELETE FROM sources WHERE id = :sourceId")
+    suspend fun deleteSourceById(sourceId: String)
+
     @Query("DELETE FROM family_children")
     suspend fun clearAllFamilyChildren()
 

@@ -19,6 +19,8 @@ interface AiRepository {
     suspend fun extractOcrFromDocument(documentTitle: String, hasImage: Boolean): AiAnalysisResult
     suspend fun analyzePhotoRestoration(personName: String, hasImage: Boolean): AiAnalysisResult
     suspend fun generateSmartMatchInsight(personAName: String, personBName: String, reasons: List<String>): AiAnalysisResult
+    suspend fun suggestTreeEnrichmentAndLinks(personName: String, relativesSummary: String, branchesSummary: String): AiAnalysisResult
+    suspend fun buildFamilyStoryChronicle(personName: String, timelineSummary: String, mediaCount: Int): AiAnalysisResult
 }
 
 /**
@@ -70,6 +72,41 @@ class PlaceholderAiRepository : AiRepository {
             extractedFields = mapOf(
                 "Criterio principal" to reasonText,
                 "Acción recomendada" to "Revisar fechas y fusionar preservando fuentes"
+            ),
+            isPlaceholder = true
+        )
+    }
+
+    override suspend fun suggestTreeEnrichmentAndLinks(
+        personName: String,
+        relativesSummary: String,
+        branchesSummary: String
+    ): AiAnalysisResult {
+        delay(350)
+        return AiAnalysisResult(
+            title = "Entrelazado y Mejora Sugerida ($personName)",
+            content = "[Muestra local] Análisis estructural sobre $relativesSummary. Ramas activas detectadas: $branchesSummary. Se sugiere cruzar actas parroquiales por variación fonética (Baldera/Valdera), normalizar coordenadas migratorias y enlazar la rama materna con el tronco cibaeño.",
+            extractedFields = mapOf(
+                "Vínculos analizados" to relativesSummary.ifBlank { "Sin vínculos aún" },
+                "Ramas evaluadas" to branchesSummary.ifBlank { "Linaje Local" },
+                "Siguiente paso" to "Ejecutar enlace autónomo en la pestaña Buscar"
+            ),
+            isPlaceholder = true
+        )
+    }
+
+    override suspend fun buildFamilyStoryChronicle(
+        personName: String,
+        timelineSummary: String,
+        mediaCount: Int
+    ): AiAnalysisResult {
+        delay(300)
+        return AiAnalysisResult(
+            title = "Crónica Narrativa Sugerida ($personName)",
+            content = "[Muestra local] Borrador biográfico basado en $mediaCount archivo(s) multimedia y eventos ($timelineSummary): Desde su tierra natal hacia nuevas generaciones, la trayectoria de $personName enlaza dos orillas familiares preservadas en fotografías, videos y actas.",
+            extractedFields = mapOf(
+                "Fuentes consultadas" to "$mediaCount documentos/medios",
+                "Eventos clave" to timelineSummary.ifBlank { "Nacimiento y residencia" }
             ),
             isPlaceholder = true
         )

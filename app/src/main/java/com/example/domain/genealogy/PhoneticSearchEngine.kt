@@ -22,6 +22,15 @@ data class SmartMatchCandidate(
     val reasons: List<String>
 )
 
+data class AdvancedSearchFilter(
+    val query: String = "",
+    val surname: String = "",
+    val birthPlace: String = "",
+    val nationality: String = "",
+    val addressOrLocation: String = "",
+    val relativeNameQuery: String = ""
+)
+
 object PhoneticSearchEngine {
 
     fun stripAccents(input: String): String {
@@ -107,8 +116,33 @@ object PhoneticSearchEngine {
     }
 
     fun search(query: String, persons: List<PersonEntity>, maskLiving: Boolean): List<FuzzySearchMatch> {
+        return searchAdvanced(
+            filter = AdvancedSearchFilter(query = query),
+            persons = persons,
+            families = emptyList(),
+            children = emptyList(),
+            maskLiving = maskLiving
+        )
+    }
+
+    fun searchAdvanced(
+        filter: AdvancedSearchFilter,
+        persons: List<PersonEntity>,
+        families: List<com.example.data.local.FamilyEntity>,
+        children: List<com.example.data.local.FamilyChildEntity>,
+        maskLiving: Boolean
+    ): List<FuzzySearchMatch> {
         val visible = persons.filter { !(maskLiving && it.isLiving) }
-        if (query.isBlank()) {
+        val hasAnyFilter = listOf(
+            filter.query,
+            filter.surname,
+            filter.birthPlace,
+            filter.nationality,
+            filter.addressOrLocation,
+            filter.relativeNameQuery
+        ).any { it.isNotBlank() }
+
+        if (!hasAnyFilter) {
             return visible.map {
                 FuzzySearchMatch(
                     person = it,
@@ -119,46 +153,189 @@ object PhoneticSearchEngine {
                 )
             }
         }
-        val qNorm = stripAccents(query)
-        val qSoundex = soundex(query)
-        val qPhonetic = spanishPhonetic(query)
+
+        val hasGraph = families.isNotEmpty() || children.isNotEmpty()
+        val relCache = if (hasGraph) {
+            visible.associate { p ->
+                p.id to KinshipGraphEngine.resolveExtendedRelatives(p.id, persons, families, children)
+            }
+        } else {
+            emptyMap()
+        }
 
         return visible.mapNotNull { person ->
-            val fullNorm = stripAccents(person.fullName)
+            val reasons = mutableListOf<String>()
+            var totalScore = 0.0
+            var matchedCriteria = 0
+            var requiredCriteria = 0
+
             val pSoundex = soundex(person.surnames)
             val pPhonetic = spanishPhonetic(person.fullName)
-            val pSurnamePhonetic = spanishPhonetic(person.surnames)
-            val pGivenPhonetic = spanishPhonetic(person.givenNames)
 
-            val directHit = fullNorm.contains(qNorm) || stripAccents(person.birthPlace).contains(qNorm)
-            val phoneticHit = qPhonetic.length >= 2 && (
-                pPhonetic.contains(qPhonetic) ||
-                    pSurnamePhonetic == qPhonetic ||
-                    pGivenPhonetic == qPhonetic
-                )
-            val soundexHit = pSoundex == qSoundex && qNorm.length >= 3
-            val tokenBestSim = person.fullName.split(" ")
-                .filter { it.isNotBlank() }
-                .maxOfOrNull { token -> levenshteinSimilarity(qNorm, token) } ?: 0.0
-            val fullSim = levenshteinSimilarity(qNorm, person.fullName)
-            val bestSim = max(tokenBestSim, fullSim)
-
-            val (score, reason) = when {
-                directHit -> 0.98 to "Coincidencia exacta / parcial"
-                phoneticHit -> 0.91 to "Coincidencia fonética ($pPhonetic)"
-                soundexHit -> 0.84 to "Soundex ($pSoundex)"
-                bestSim >= 0.58 -> bestSim to "Similitud difusa (${(bestSim * 100).toInt()}%)"
-                else -> return@mapNotNull null
+            fun matchNameOrText(q: String, targetText: String): Pair<Double, String?> {
+                val qn = stripAccents(q)
+                val tn = stripAccents(targetText)
+                if (qn.isBlank() || tn.isBlank()) return 0.0 to null
+                if (tn.contains(qn)) return 0.98 to "Coincidencia exacta"
+                val qPh = spanishPhonetic(q)
+                val tPh = spanishPhonetic(targetText)
+                if (qPh.length >= 2 && (tPh.contains(qPh) || tPh == qPh)) {
+                    return 0.91 to "Fonética ($tPh)"
+                }
+                val qSx = soundex(q)
+                val tSx = soundex(targetText)
+                if (qn.length >= 3 && qSx == tSx) {
+                    return 0.84 to "Soundex ($tSx)"
+                }
+                val tokenSim = targetText.split(" ", ",").filter { it.isNotBlank() }
+                    .maxOfOrNull { levenshteinSimilarity(qn, it) } ?: 0.0
+                val fullSim = levenshteinSimilarity(qn, targetText)
+                val best = max(tokenSim, fullSim)
+                return if (best >= 0.58) best to "Difusa (${(best * 100).toInt()}%)" else 0.0 to null
             }
+
+            if (filter.query.isNotBlank()) {
+                requiredCriteria++
+                val qNorm = stripAccents(filter.query)
+                val nameHit = matchNameOrText(filter.query, person.fullName)
+                val placeHit = listOf(
+                    person.birthPlace,
+                    person.nationality,
+                    person.currentAddress,
+                    person.residenceLocation,
+                    person.treeOrigin
+                ).any { stripAccents(it).contains(qNorm) }
+
+                val relHitLabel = if (hasGraph) {
+                    val rels = relCache[person.id]
+                    findMatchingRelativeLabel(filter.query, rels, maskLiving)
+                } else null
+
+                when {
+                    nameHit.second != null -> {
+                        matchedCriteria++
+                        totalScore += nameHit.first
+                        reasons.add(nameHit.second!!)
+                    }
+                    placeHit -> {
+                        matchedCriteria++
+                        totalScore += 0.92
+                        reasons.add("Lugar / nacionalidad / dirección")
+                    }
+                    relHitLabel != null -> {
+                        matchedCriteria++
+                        totalScore += 0.85
+                        reasons.add("Por familiar ($relHitLabel)")
+                    }
+                }
+            }
+
+            if (filter.surname.isNotBlank()) {
+                requiredCriteria++
+                val sHit = matchNameOrText(filter.surname, person.surnames)
+                if (sHit.second != null) {
+                    matchedCriteria++
+                    totalScore += sHit.first
+                    reasons.add("Apellido: ${sHit.second}")
+                }
+            }
+
+            if (filter.birthPlace.isNotBlank()) {
+                requiredCriteria++
+                val bq = stripAccents(filter.birthPlace)
+                val bp = stripAccents(person.birthPlace)
+                if (bp.contains(bq) || levenshteinSimilarity(bq, person.birthPlace) >= 0.6) {
+                    matchedCriteria++
+                    totalScore += 0.94
+                    reasons.add("Nacimiento: ${person.birthPlace.substringBefore(",")}")
+                }
+            }
+
+            if (filter.nationality.isNotBlank()) {
+                requiredCriteria++
+                val nq = stripAccents(filter.nationality)
+                val np = stripAccents(person.nationality)
+                if (np.contains(nq) || (np.isNotBlank() && levenshteinSimilarity(nq, person.nationality) >= 0.6)) {
+                    matchedCriteria++
+                    totalScore += 0.95
+                    reasons.add("Nacionalidad: ${person.nationality}")
+                }
+            }
+
+            if (filter.addressOrLocation.isNotBlank()) {
+                requiredCriteria++
+                val aq = stripAccents(filter.addressOrLocation)
+                val combinedLoc = "${person.currentAddress} ${person.residenceLocation} ${person.birthPlace}"
+                if (stripAccents(combinedLoc).contains(aq)) {
+                    matchedCriteria++
+                    totalScore += 0.93
+                    reasons.add("Ubicación / dirección: ${person.residenceLocation.ifBlank { person.currentAddress }}")
+                }
+            }
+
+            if (filter.relativeNameQuery.isNotBlank()) {
+                requiredCriteria++
+                val rels = relCache[person.id]
+                val relHit = findMatchingRelativeLabel(filter.relativeNameQuery, rels, maskLiving)
+                if (relHit != null) {
+                    matchedCriteria++
+                    totalScore += 0.92
+                    reasons.add("Familiar conectado: $relHit")
+                }
+            }
+
+            if (requiredCriteria == 0 || matchedCriteria < requiredCriteria) return@mapNotNull null
 
             FuzzySearchMatch(
                 person = person,
-                score = score,
+                score = (totalScore / matchedCriteria).coerceIn(0.0, 1.0),
                 soundexCode = pSoundex,
                 spanishPhoneticCode = pPhonetic,
-                matchReason = reason
+                matchReason = reasons.joinToString(" · ")
             )
         }.sortedByDescending { it.score }
+    }
+
+    private fun findMatchingRelativeLabel(
+        query: String,
+        relatives: ExtendedRelatives?,
+        maskLiving: Boolean
+    ): String? {
+        if (relatives == null || query.isBlank()) return null
+        val qNorm = stripAccents(query)
+        val qPh = spanishPhonetic(query)
+
+        fun matchesPerson(p: PersonEntity): Boolean {
+            if (maskLiving && p.isLiving) return false
+            val fullNorm = stripAccents(p.fullName)
+            if (fullNorm.contains(qNorm)) return true
+            if (qPh.length >= 2 && (spanishPhonetic(p.fullName).contains(qPh) || spanishPhonetic(p.surnames) == qPh)) return true
+            return levenshteinSimilarity(qNorm, p.fullName) >= 0.62 ||
+                p.fullName.split(" ").any { it.isNotBlank() && levenshteinSimilarity(qNorm, it) >= 0.72 }
+        }
+
+        relatives.parents.firstOrNull { matchesPerson(it.first) }?.let { (p, _) ->
+            return "Padre/Madre: ${p.fullName}"
+        }
+        relatives.spouses.firstOrNull { matchesPerson(it.first) }?.let { (p, _, _) ->
+            return "Cónyuge: ${p.fullName}"
+        }
+        relatives.children.firstOrNull { matchesPerson(it.first) }?.let { (p, _) ->
+            return "Hijo/a: ${p.fullName}"
+        }
+        relatives.siblings.firstOrNull { matchesPerson(it.first) }?.let { (p, isHalf) ->
+            return "${if (isHalf) "Medio hermano/a" else "Hermano/a"}: ${p.fullName}"
+        }
+        relatives.auntsUncles.firstOrNull { matchesPerson(it) }?.let { p ->
+            return "Tío/a: ${p.fullName}"
+        }
+        relatives.grandparents.firstOrNull { matchesPerson(it) }?.let { p ->
+            return "Abuelo/a: ${p.fullName}"
+        }
+        relatives.cousins.firstOrNull { matchesPerson(it) }?.let { p ->
+            return "Primo/a: ${p.fullName}"
+        }
+        return null
     }
 
     fun detectPotentialDuplicates(persons: List<PersonEntity>): List<SmartMatchCandidate> {

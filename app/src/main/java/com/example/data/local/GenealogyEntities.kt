@@ -42,6 +42,14 @@ enum class EventType(val gedcomTag: String, val labelEs: String) {
     OTHER("EVEN", "Evento")
 }
 
+enum class MediaKind(val labelEs: String) {
+    PHOTO("Fotografía"),
+    VIDEO("Video"),
+    DOCUMENT("Acta / Documento"),
+    STORY("Historia / Crónica"),
+    SOCIAL_LINK("Enlace en Redes")
+}
+
 @Entity(tableName = "persons")
 data class PersonEntity(
     @PrimaryKey val id: String,
@@ -59,6 +67,10 @@ data class PersonEntity(
     val deathYear: Int? = null,
     val isDeathApprox: Boolean = false,
     val deathPlace: String = "",
+    val nationality: String = "",
+    val currentAddress: String = "",
+    val residenceLocation: String = "",
+    val socialLinks: String = "",
     val biography: String = "",
     val photoUri: String? = null,
     val treeOrigin: String = "Linaje Local",
@@ -136,7 +148,10 @@ data class SourceEntity(
     val repositoryName: String = "",
     val citationText: String = "",
     val documentType: String = "ACTA",
+    val mediaKind: String = MediaKind.DOCUMENT.name,
     val imageUri: String? = null,
+    val externalUrl: String = "",
+    val storyText: String = "",
     val ocrExtractedText: String = "",
     val taggedFacesSummary: String = "",
     val createdAt: Long = System.currentTimeMillis()

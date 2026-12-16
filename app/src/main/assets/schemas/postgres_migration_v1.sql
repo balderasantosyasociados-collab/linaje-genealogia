@@ -41,12 +41,16 @@ CREATE TABLE persons (
     sex             sex_enum NOT NULL DEFAULT 'U',
     is_living       BOOLEAN NOT NULL DEFAULT FALSE,
     privacy_level   privacy_enum NOT NULL DEFAULT 'PRIVATE_LIVING',
-    soundex_surname VARCHAR(16) GENERATED ALWAYS AS (soundex(surnames)) STORED,
-    metaphone_name  VARCHAR(32) GENERATED ALWAYS AS (metaphone(given_names || ' ' || surnames, 12)) STORED,
-    biography_notes TEXT,
-    portrait_url    TEXT,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    soundex_surname    VARCHAR(16) GENERATED ALWAYS AS (soundex(surnames)) STORED,
+    metaphone_name     VARCHAR(32) GENERATED ALWAYS AS (metaphone(given_names || ' ' || surnames, 12)) STORED,
+    nationality        VARCHAR(120),
+    current_address    TEXT,
+    residence_location VARCHAR(180),
+    social_links       TEXT,
+    biography_notes    TEXT,
+    portrait_url       TEXT,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_persons_tree ON persons(tree_id);
@@ -119,8 +123,11 @@ CREATE TABLE sources (
     title           VARCHAR(240) NOT NULL,
     repository_name VARCHAR(180),
     citation_text   TEXT,
-    document_type   VARCHAR(64),                           -- ACTA_NACIMIENTO, CENSO, BAUTISMO, FOTO
+    document_type   VARCHAR(64),                           -- ACTA_NACIMIENTO, CENSO, BAUTISMO, FOTO, VIDEO
+    media_kind      VARCHAR(24) NOT NULL DEFAULT 'DOCUMENT',
     storage_uri     TEXT,
+    external_url    TEXT,
+    story_text      TEXT,
     ocr_text        TEXT,
     ocr_confidence  REAL,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()

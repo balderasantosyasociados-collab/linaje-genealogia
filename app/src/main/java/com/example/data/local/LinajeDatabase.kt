@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         SourceEntity::class,
         AuditLogEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class LinajeDatabase : RoomDatabase() {
@@ -57,8 +57,11 @@ object StarterTreeSeeder {
                 deathDateDisplay = "12 Nov 1961",
                 deathYear = 1961,
                 deathPlace = "Santiago de los Caballeros, República Dominicana",
+                nationality = "Española / Dominicana",
+                currentAddress = "Calle Del Sol #48 (Histórico)",
+                residenceLocation = "Santiago de los Caballeros, RD",
                 biography = "Patriarca migrante desde Andalucía hacia el Caribe a principios del siglo XX.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_2",
@@ -74,8 +77,10 @@ object StarterTreeSeeder {
                 deathDateDisplay = "03 Ago 1972",
                 deathYear = 1972,
                 deathPlace = "Santiago de los Caballeros, República Dominicana",
+                nationality = "Dominicana",
+                residenceLocation = "La Vega / Santiago, RD",
                 biography = "Maestra normalista y cronista de las tradiciones familiares del Cibao.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_3",
@@ -92,8 +97,11 @@ object StarterTreeSeeder {
                 deathDateDisplay = "1958",
                 deathYear = 1958,
                 deathPlace = "Santo Domingo, República Dominicana",
+                nationality = "Española / Dominicana",
+                currentAddress = "Calle El Conde #104",
+                residenceLocation = "Zona Colonial, Santo Domingo, RD",
                 biography = "Comerciante marítimo establecido en Santo Domingo tras su travesía atlántica.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_4",
@@ -109,8 +117,10 @@ object StarterTreeSeeder {
                 deathDateDisplay = "1981",
                 deathYear = 1981,
                 deathPlace = "Santo Domingo, República Dominicana",
+                nationality = "Dominicana",
+                residenceLocation = "Santo Domingo, RD",
                 biography = "Conservó actas parroquiales y correspondencia de tres generaciones.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_5",
@@ -126,8 +136,11 @@ object StarterTreeSeeder {
                 deathDateDisplay = "18 Ene 1998",
                 deathYear = 1998,
                 deathPlace = "Santo Domingo, República Dominicana",
-                biography = "Agrónomo e historiador local. Primer matrimonio con Carmen Santos; segunda unión registrada en 1966.",
-                treeOrigin = "Ejemplo MyHeritage"
+                nationality = "Dominicana",
+                currentAddress = "Av. Independencia #215",
+                residenceLocation = "Santo Domingo, RD",
+                biography = "Agrónomo e historiador local. Primer matrimonio con Carmen Santos; segunda unión en 1966 con Mercedes Peña.",
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_6",
@@ -143,8 +156,10 @@ object StarterTreeSeeder {
                 deathDateDisplay = "04 Dic 2004",
                 deathYear = 2004,
                 deathPlace = "Santo Domingo, República Dominicana",
+                nationality = "Dominicana",
+                residenceLocation = "Santo Domingo, RD",
                 biography = "Madre de familia; su archivo fotográfico dio origen a este linaje digital.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_7",
@@ -161,8 +176,10 @@ object StarterTreeSeeder {
                 deathDateDisplay = "2001",
                 deathYear = 2001,
                 deathPlace = "San Juan, Puerto Rico",
-                biography = "Registrada en censo con grafía 'Valdera' (variante fonética de Baldera).",
-                treeOrigin = "Ejemplo MyHeritage"
+                nationality = "Dominicana / Estadounidense",
+                residenceLocation = "San Juan, Puerto Rico",
+                biography = "Registrada en censo con grafía 'Valdera' (variante fonética de Baldera). Dos matrimonios registrados.",
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_8",
@@ -175,8 +192,12 @@ object StarterTreeSeeder {
                 birthDateDisplay = "19 May 1956",
                 birthYear = 1956,
                 birthPlace = "Santo Domingo, República Dominicana",
+                nationality = "Dominicana",
+                currentAddress = "Ensanche Piantini, C/ Gustavo Mejía Ricart #72",
+                residenceLocation = "Santo Domingo, República Dominicana",
+                socialLinks = "https://www.instagram.com/familia.balderasantos",
                 biography = "Gestor del archivo familiar y coordinador de la migración GEDCOM desde MyHeritage.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_9",
@@ -189,8 +210,11 @@ object StarterTreeSeeder {
                 birthDateDisplay = "02 Oct 1960",
                 birthYear = 1960,
                 birthPlace = "Madrid, España",
+                nationality = "Española / Dominicana",
+                currentAddress = "Ensanche Piantini, Santo Domingo",
+                residenceLocation = "Santo Domingo, República Dominicana",
                 biography = "Investigadora de registros parroquiales iberoamericanos.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_10",
@@ -203,8 +227,11 @@ object StarterTreeSeeder {
                 birthDateDisplay = "11 Jul 1962",
                 birthYear = 1962,
                 birthPlace = "Santo Domingo, República Dominicana",
+                nationality = "Dominicana",
+                currentAddress = "Av. 27 de Febrero #310",
+                residenceLocation = "Santo Domingo, República Dominicana",
                 biography = "Hermano adoptado plenamente en la familia Baldera Santos en 1964.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
             ),
             PersonEntity(
                 id = "p_11",
@@ -217,8 +244,86 @@ object StarterTreeSeeder {
                 birthDateDisplay = "28 Feb 1991",
                 birthYear = 1991,
                 birthPlace = "Nueva York, Estados Unidos",
+                nationality = "Estadounidense / Dominicana",
+                currentAddress = "Washington Heights, Broadway #4120",
+                residenceLocation = "Nueva York, Estados Unidos",
+                socialLinks = "https://www.youtube.com/@linajebaldera",
                 biography = "Cuarta generación; lidera el cruce de segmentos de ADN y preservación documental.",
-                treeOrigin = "Ejemplo MyHeritage"
+                treeOrigin = "Linaje Baldera Santos"
+            ),
+            PersonEntity(
+                id = "p_12",
+                gedcomXref = "@I12@",
+                givenNames = "Mercedes Altagracia",
+                surnames = "Peña",
+                sex = SexType.FEMALE.name,
+                isLiving = false,
+                privacyLevel = PrivacyLevel.PUBLIC.name,
+                birthDateDisplay = "1934",
+                birthYear = 1934,
+                birthPlace = "Moca, República Dominicana",
+                deathDateDisplay = "2012",
+                deathYear = 2012,
+                deathPlace = "Santiago de los Caballeros, República Dominicana",
+                nationality = "Dominicana",
+                residenceLocation = "Santiago de los Caballeros, RD",
+                biography = "Segunda esposa de José Alejandro Baldera Mendoza (unión registrada en 1966).",
+                treeOrigin = "Rama Peña Cibao"
+            ),
+            PersonEntity(
+                id = "p_13",
+                gedcomXref = "@I13@",
+                givenNames = "Miguel Ángel",
+                surnames = "Baldera Peña",
+                sex = SexType.MALE.name,
+                isLiving = true,
+                privacyLevel = PrivacyLevel.PRIVATE_LIVING.name,
+                birthDateDisplay = "07 Ago 1968",
+                birthYear = 1968,
+                birthPlace = "Santiago de los Caballeros, República Dominicana",
+                nationality = "Dominicana",
+                currentAddress = "Los Jardines Metropolitanos, Calle 4 #18",
+                residenceLocation = "Santiago de los Caballeros, República Dominicana",
+                biography = "Medio hermano por parte de padre; arquitecto e historiador del Cibao.",
+                treeOrigin = "Rama Peña Cibao"
+            ),
+            PersonEntity(
+                id = "p_14",
+                gedcomXref = "@I14@",
+                givenNames = "Héctor Luis",
+                surnames = "Colón",
+                sex = SexType.MALE.name,
+                isLiving = false,
+                privacyLevel = PrivacyLevel.PUBLIC.name,
+                birthDateDisplay = "1920",
+                birthYear = 1920,
+                birthPlace = "Ponce, Puerto Rico",
+                deathDateDisplay = "1994",
+                deathYear = 1994,
+                deathPlace = "San Juan, Puerto Rico",
+                nationality = "Puertorriqueña / Estadounidense",
+                residenceLocation = "San Juan, Puerto Rico",
+                biography = "Primer esposo de Lucía Beatriz Valdera (unión 1945–1952).",
+                treeOrigin = "Rama Caribe San Juan"
+            ),
+            PersonEntity(
+                id = "p_15",
+                gedcomXref = "@I15@",
+                givenNames = "Arturo Ramón",
+                surnames = "Vargas",
+                sex = SexType.MALE.name,
+                isLiving = false,
+                privacyLevel = PrivacyLevel.PUBLIC.name,
+                birthDateDisplay = "1922",
+                birthYear = 1922,
+                birthPlace = "San Juan, Puerto Rico",
+                deathDateDisplay = "2008",
+                deathYear = 2008,
+                deathPlace = "San Juan, Puerto Rico",
+                nationality = "Puertorriqueña / Estadounidense",
+                residenceLocation = "San Juan, Puerto Rico",
+                biography = "Segundo esposo de Lucía Beatriz Valdera en Puerto Rico (1955).",
+                treeOrigin = "Rama Caribe San Juan"
             )
         )
 
@@ -258,6 +363,33 @@ object StarterTreeSeeder {
                 unionType = UnionType.MARRIAGE.name,
                 marriageDate = "20 Jun 1987",
                 marriagePlace = "Santo Domingo, República Dominicana"
+            ),
+            FamilyEntity(
+                id = "f_5",
+                gedcomXref = "@F5@",
+                partner1Id = "p_5",
+                partner2Id = "p_12",
+                unionType = UnionType.MARRIAGE.name,
+                marriageDate = "14 Feb 1966",
+                marriagePlace = "Santiago de los Caballeros, República Dominicana"
+            ),
+            FamilyEntity(
+                id = "f_6",
+                gedcomXref = "@F6@",
+                partner1Id = "p_14",
+                partner2Id = "p_7",
+                unionType = UnionType.DIVORCED.name,
+                marriageDate = "1945",
+                marriagePlace = "Santiago de los Caballeros, RD"
+            ),
+            FamilyEntity(
+                id = "f_7",
+                gedcomXref = "@F7@",
+                partner1Id = "p_15",
+                partner2Id = "p_7",
+                unionType = UnionType.MARRIAGE.name,
+                marriageDate = "1955",
+                marriagePlace = "San Juan, Puerto Rico"
             )
         )
 
@@ -267,7 +399,8 @@ object StarterTreeSeeder {
             FamilyChildEntity("f_2", "p_6", ChildRelationType.BIOLOGICAL.name, 1),
             FamilyChildEntity("f_3", "p_8", ChildRelationType.BIOLOGICAL.name, 1),
             FamilyChildEntity("f_3", "p_10", ChildRelationType.ADOPTED.name, 2),
-            FamilyChildEntity("f_4", "p_11", ChildRelationType.BIOLOGICAL.name, 1)
+            FamilyChildEntity("f_4", "p_11", ChildRelationType.BIOLOGICAL.name, 1),
+            FamilyChildEntity("f_5", "p_13", ChildRelationType.BIOLOGICAL.name, 1)
         )
 
         val events = listOf(
@@ -289,6 +422,8 @@ object StarterTreeSeeder {
                 repositoryName = "Archivo General de la Nación (RD)",
                 citationText = "Folio 42, Lista de embarque Sevilla - Puerto Plata, Mateo Baldera (26 años).",
                 documentType = "REGISTRO_MIGRATORIO",
+                mediaKind = MediaKind.DOCUMENT.name,
+                storyText = "Crónica de llegada en el vapor de 1914 rumbo al valle del Cibao.",
                 ocrExtractedText = "Pasajero: Mateo Antonio Baldera · Edad aprox.: 26 · Procedencia: Sevilla",
                 taggedFacesSummary = "Mateo A. Baldera"
             ),
@@ -299,8 +434,21 @@ object StarterTreeSeeder {
                 repositoryName = "Oficialía Civil 1ra Circunscripción",
                 citationText = "Libro 18, Acta 304, 10 de agosto de 1953, Santo Domingo.",
                 documentType = "ACTA_MATRIMONIO",
+                mediaKind = MediaKind.DOCUMENT.name,
                 ocrExtractedText = "Contrayentes: José Alejandro Baldera Mendoza y Carmen Rosa Santos De León.",
                 taggedFacesSummary = "José A. Baldera, Carmen R. Santos"
+            ),
+            SourceEntity(
+                id = "s_3",
+                personId = "p_11",
+                title = "Video Reunión Familiar Baldera Rojas (Archivo Social)",
+                repositoryName = "Redes Familiares · YouTube",
+                citationText = "Grabación familiar en Santo Domingo y Nueva York (1998–2024).",
+                documentType = "VIDEO_REDES",
+                mediaKind = MediaKind.VIDEO.name,
+                externalUrl = "https://www.youtube.com/@linajebaldera",
+                storyText = "Testimonios grabados sobre la travesía desde Sevilla y Canarias hacia el Caribe.",
+                taggedFacesSummary = "Carlos E. Baldera, Valentina Baldera, Miguel Á. Baldera"
             )
         )
 
@@ -310,7 +458,7 @@ object StarterTreeSeeder {
                 entityType = "GEDCOM_IMPORT",
                 entityId = "tree_starter",
                 action = "IMPORT",
-                summary = "Árbol inicial de ejemplo cargado (11 individuos, 4 familias, estándar GEDCOM 5.5.1).",
+                summary = "Árbol inicial cargado (15 individuos, 7 uniones incluyendo múltiples esposas/esposos y medio hermanos).",
                 actorName = "Sistema Linaje"
             )
         )

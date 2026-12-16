@@ -52,10 +52,14 @@ object DatabaseExportEngine {
                 else -> "U"
             }
             val priv = if (p.isLiving) "PRIVATE_LIVING" else "PUBLIC"
+            val nat = if (masked) "NULL" else sqlEscape(p.nationality)
+            val addr = if (masked) "NULL" else sqlEscape(p.currentAddress)
+            val loc = if (masked) "NULL" else sqlEscape(p.residenceLocation)
+            val soc = if (masked) "NULL" else sqlEscape(p.socialLinks)
             val notes = if (masked) "NULL" else sqlEscape(p.biography)
             sb.appendLine(
-                "INSERT INTO persons (id, tree_id, gedcom_xref, given_names, surnames, sex, is_living, privacy_level, biography_notes) " +
-                    "VALUES ('$uid', '00000000-0000-4000-8000-000000000001', ${sqlEscape(p.gedcomXref)}, ${sqlEscape(given)}, ${sqlEscape(surn)}, '$sexCode', ${p.isLiving}, '$priv', $notes) ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO persons (id, tree_id, gedcom_xref, given_names, surnames, sex, is_living, privacy_level, nationality, current_address, residence_location, social_links, biography_notes) " +
+                    "VALUES ('$uid', '00000000-0000-4000-8000-000000000001', ${sqlEscape(p.gedcomXref)}, ${sqlEscape(given)}, ${sqlEscape(surn)}, '$sexCode', ${p.isLiving}, '$priv', $nat, $addr, $loc, $soc, $notes) ON CONFLICT (id) DO NOTHING;"
             )
         }
         sb.appendLine()
@@ -109,8 +113,8 @@ object DatabaseExportEngine {
         sources.forEachIndexed { idx, s ->
             val sid = "40000000-0000-4000-8000-${(idx + 1).toString().padStart(12, '0')}"
             sb.appendLine(
-                "INSERT INTO sources (id, tree_id, title, repository_name, citation_text, document_type, ocr_text) " +
-                    "VALUES ('$sid', '00000000-0000-4000-8000-000000000001', ${sqlEscape(s.title)}, ${sqlEscape(s.repositoryName)}, ${sqlEscape(s.citationText)}, ${sqlEscape(s.documentType)}, ${sqlEscape(s.ocrExtractedText)}) ON CONFLICT (id) DO NOTHING;"
+                "INSERT INTO sources (id, tree_id, title, repository_name, citation_text, document_type, media_kind, external_url, story_text, ocr_text) " +
+                    "VALUES ('$sid', '00000000-0000-4000-8000-000000000001', ${sqlEscape(s.title)}, ${sqlEscape(s.repositoryName)}, ${sqlEscape(s.citationText)}, ${sqlEscape(s.documentType)}, ${sqlEscape(s.mediaKind)}, ${sqlEscape(s.externalUrl)}, ${sqlEscape(s.storyText)}, ${sqlEscape(s.ocrExtractedText)}) ON CONFLICT (id) DO NOTHING;"
             )
         }
 
@@ -135,10 +139,13 @@ object DatabaseExportEngine {
             val surn = if (masked) "Privado" else p.surnames
             val soundex = PhoneticSearchEngine.soundex(surn)
             val bYear = if (masked) "null" else (p.birthYear?.toString() ?: "null")
+            val nat = if (masked) "" else p.nationality
+            val loc = if (masked) "" else p.residenceLocation
             sb.appendLine(
                 "MERGE (p:Person {id: ${sqlEscape(p.id)}}) " +
                     "SET p.givenNames = ${sqlEscape(given)}, p.surnames = ${sqlEscape(surn)}, " +
-                    "p.isLiving = ${p.isLiving}, p.birthYear = $bYear, p.soundexSurname = ${sqlEscape(soundex)};"
+                    "p.isLiving = ${p.isLiving}, p.birthYear = $bYear, p.nationality = ${sqlEscape(nat)}, " +
+                    "p.location = ${sqlEscape(loc)}, p.treeOrigin = ${sqlEscape(p.treeOrigin)}, p.soundexSurname = ${sqlEscape(soundex)};"
             )
         }
         sb.appendLine()

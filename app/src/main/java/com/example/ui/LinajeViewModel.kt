@@ -10,6 +10,7 @@ import com.example.data.local.ChildRelationType
 import com.example.data.local.EventEntity
 import com.example.data.local.FamilyChildEntity
 import com.example.data.local.FamilyEntity
+import com.example.data.local.MediaKind
 import com.example.data.local.PersonEntity
 import com.example.data.local.PrivacyLevel
 import com.example.data.local.SourceEntity
@@ -18,9 +19,13 @@ import com.example.data.repository.AiAnalysisResult
 import com.example.data.repository.AiRepository
 import com.example.data.repository.GenealogyRepository
 import com.example.data.repository.RelativeAddKind
+import com.example.domain.genealogy.AdvancedSearchFilter
+import com.example.domain.genealogy.AutonomousLinkProposal
+import com.example.domain.genealogy.AutonomousTreeLinkerEngine
 import com.example.domain.genealogy.DatabaseExportEngine
 import com.example.domain.genealogy.DnaCentimorganEngine
 import com.example.domain.genealogy.DnaRelationshipEstimate
+import com.example.domain.genealogy.ExternalTreeCatalogItem
 import com.example.domain.genealogy.FuzzySearchMatch
 import com.example.domain.genealogy.GedcomEngine
 import com.example.domain.genealogy.GedcomImportResult
@@ -29,6 +34,7 @@ import com.example.domain.genealogy.KinshipResult
 import com.example.domain.genealogy.PhoneticSearchEngine
 import com.example.domain.genealogy.RawDnaSummary
 import com.example.domain.genealogy.SmartMatchCandidate
+import com.example.domain.genealogy.TreeBranchSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -78,8 +84,8 @@ class LinajeViewModel(
     private val _viewMode = MutableStateFlow(TreeViewMode.COMPLETE)
     private val _publicPrivacyMode = MutableStateFlow(false)
 
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    private val _searchFilter = MutableStateFlow(AdvancedSearchFilter())
+    val searchFilter: StateFlow<AdvancedSearchFilter> = _searchFilter.asStateFlow()
 
     private val _dismissedMatchIds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -104,6 +110,12 @@ class LinajeViewModel(
 
     private val _aiMatchInsight = MutableStateFlow<AiAnalysisResult?>(null)
     val aiMatchInsight: StateFlow<AiAnalysisResult?> = _aiMatchInsight.asStateFlow()
+
+    private val _aiEnrichmentResult = MutableStateFlow<AiAnalysisResult?>(null)
+    val aiEnrichmentResult: StateFlow<AiAnalysisResult?> = _aiEnrichmentResult.asStateFlow()
+
+    private val _aiChronicleResult = MutableStateFlow<AiAnalysisResult?>(null)
+    val aiChronicleResult: StateFlow<AiAnalysisResult?> = _aiChronicleResult.asStateFlow()
 
     private val _isAiLoading = MutableStateFlow(false)
     val isAiLoading: StateFlow<Boolean> = _isAiLoading.asStateFlow()
@@ -173,10 +185,16 @@ class LinajeViewModel(
     )
 
     val fuzzyMatches: StateFlow<List<FuzzySearchMatch>> = combine(
-        _searchQuery,
+        _searchFilter,
         treeState
-    ) { query, state ->
-        PhoneticSearchEngine.search(query, state.persons, state.publicPrivacyMode)
+    ) { filter, state ->
+        PhoneticSearchEngine.searchAdvanced(
+            filter = filter,
+            persons = state.persons,
+            families = state.families,
+            children = state.children,
+            maskLiving = state.publicPrivacyMode
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val smartMatches: StateFlow<List<SmartMatchCandidate>> = combine(
@@ -185,6 +203,18 @@ class LinajeViewModel(
     ) { state, dismissed ->
         PhoneticSearchEngine.detectPotentialDuplicates(state.persons)
             .filter { it.id !in dismissed }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val treeBranches: StateFlow<List<TreeBranchSummary>> = combine(treeState) { (state) ->
+        AutonomousTreeLinkerEngine.discoverTreeBranches(state.persons)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val autonomousLinks: StateFlow<List<AutonomousLinkProposal>> = combine(treeState) { (state) ->
+        AutonomousTreeLinkerEngine.discoverAutonomousLinks(
+            persons = state.persons,
+            families = state.families,
+            children = state.children
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val kinshipResult: StateFlow<KinshipResult?> = combine(
@@ -216,6 +246,7 @@ class LinajeViewModel(
 
     fun selectPerson(personId: String?) {
         _selectedPersonId.value = personId
+        _aiEnrichmentResult.value = null
     }
 
     fun setRootPerson(personId: String) {
@@ -238,8 +269,16 @@ class LinajeViewModel(
         showMessage(msg)
     }
 
+    fun updateSearchFilter(transform: (AdvancedSearchFilter) -> AdvancedSearchFilter) {
+        _searchFilter.value = transform(_searchFilter.value)
+    }
+
     fun updateSearchQuery(q: String) {
-        _searchQuery.value = q
+        _searchFilter.value = _searchFilter.value.copy(query = q)
+    }
+
+    fun clearSearchFilters() {
+        _searchFilter.value = AdvancedSearchFilter()
     }
 
     fun setKinshipPersons(aId: String?, bId: String?) {
@@ -267,7 +306,8 @@ class LinajeViewModel(
         birthYearStr: String,
         birthPlace: String,
         childRelationType: ChildRelationType,
-        unionType: UnionType
+        unionType: UnionType,
+        targetFamilyId: String? = null
     ) {
         viewModelScope.launch {
             val bYear = birthYearStr.toIntOrNull()
@@ -282,8 +322,84 @@ class LinajeViewModel(
                 birthYear = bYear,
                 birthPlace = birthPlace.trim()
             )
-            repository.addRelative(anchorPersonId, relationKind, newPerson, childRelationType, unionType)
+            repository.addRelative(
+                anchorPersonId = anchorPersonId,
+                relationKind = relationKind,
+                newPerson = newPerson,
+                childRelationType = childRelationType,
+                unionType = unionType,
+                targetFamilyId = targetFamilyId
+            )
             showMessage("${relationKind.labelEs} vinculado al árbol")
+        }
+    }
+
+    fun connectExistingRelative(
+        anchorPersonId: String,
+        targetPersonId: String,
+        relationKind: RelativeAddKind,
+        targetFamilyId: String? = null,
+        childRelationType: ChildRelationType = ChildRelationType.BIOLOGICAL,
+        unionType: UnionType = UnionType.MARRIAGE,
+        marriageDate: String = "",
+        marriagePlace: String = ""
+    ) {
+        viewModelScope.launch {
+            repository.connectExistingRelative(
+                anchorPersonId = anchorPersonId,
+                targetPersonId = targetPersonId,
+                relationKind = relationKind,
+                targetFamilyId = targetFamilyId,
+                childRelationType = childRelationType,
+                unionType = unionType,
+                marriageDate = marriageDate,
+                marriagePlace = marriagePlace
+            )
+            showMessage("Conexión familiar registrada")
+        }
+    }
+
+    fun updateFamilyUnion(
+        familyId: String,
+        unionType: UnionType,
+        marriageDate: String,
+        marriagePlace: String
+    ) {
+        viewModelScope.launch {
+            repository.updateFamilyUnion(familyId, unionType, marriageDate, marriagePlace)
+            showMessage("Unión actualizada")
+        }
+    }
+
+    fun createBranch(
+        branchTitle: String,
+        givenNames: String,
+        surnames: String,
+        sex: String,
+        isLiving: Boolean,
+        birthYearStr: String,
+        birthPlace: String,
+        nationality: String
+    ) {
+        viewModelScope.launch {
+            val id = "p_${UUID.randomUUID().toString().take(8)}"
+            val person = PersonEntity(
+                id = id,
+                givenNames = givenNames.trim().ifBlank { "Raíz" },
+                surnames = surnames.trim().ifBlank { branchTitle.trim() },
+                sex = sex,
+                isLiving = isLiving,
+                privacyLevel = if (isLiving) PrivacyLevel.PRIVATE_LIVING.name else PrivacyLevel.PUBLIC.name,
+                birthDateDisplay = birthYearStr.trim(),
+                birthYear = birthYearStr.toIntOrNull(),
+                birthPlace = birthPlace.trim(),
+                nationality = nationality.trim(),
+                treeOrigin = branchTitle.trim().ifBlank { "Nueva Rama" }
+            )
+            repository.createBranch(branchTitle, person)
+            _rootPersonId.value = id
+            _selectedPersonId.value = id
+            showMessage("Rama '${person.treeOrigin}' creada")
         }
     }
 
@@ -330,7 +446,10 @@ class LinajeViewModel(
         repoName: String,
         citationText: String,
         docType: String,
+        mediaKind: MediaKind,
         imageUri: String?,
+        externalUrl: String,
+        storyText: String,
         ocrText: String,
         taggedFaces: String
     ) {
@@ -343,12 +462,29 @@ class LinajeViewModel(
                     repositoryName = repoName.trim(),
                     citationText = citationText.trim(),
                     documentType = docType,
+                    mediaKind = mediaKind.name,
                     imageUri = imageUri,
+                    externalUrl = externalUrl.trim(),
+                    storyText = storyText.trim(),
                     ocrExtractedText = ocrText,
                     taggedFacesSummary = taggedFaces
                 )
             )
-            showMessage("Documento guardado con cita")
+            showMessage("Archivo / historia guardado")
+        }
+    }
+
+    fun updateSource(source: SourceEntity) {
+        viewModelScope.launch {
+            repository.updateSource(source)
+            showMessage("Historia / registro actualizado")
+        }
+    }
+
+    fun deleteSource(source: SourceEntity) {
+        viewModelScope.launch {
+            repository.deleteSource(source)
+            showMessage("Registro eliminado")
         }
     }
 
@@ -371,6 +507,33 @@ class LinajeViewModel(
             _pendingGedcomImport.value = null
             _activeTab.value = AppTab.TREE
             showMessage("Migración GEDCOM completada (${pending.persons.size} individuos)")
+        }
+    }
+
+    fun importExternalTreeAndAutoScan(item: ExternalTreeCatalogItem) {
+        viewModelScope.launch {
+            val parsed = GedcomEngine.parseGedcom(item.gedcomPayload, item.title)
+            repository.importGedcomResult(parsed, replaceExisting = false)
+            showMessage("Árbol '${item.title}' importado (${parsed.persons.size} registros). Vínculos listos para conectar.")
+        }
+    }
+
+    fun applyAutonomousLink(proposal: AutonomousLinkProposal) {
+        viewModelScope.launch {
+            val ok = repository.executeAutonomousLink(proposal)
+            showMessage(if (ok) "Conexión automática realizada" else "No se pudo aplicar este enlace")
+        }
+    }
+
+    fun autoConnectAllSafeLinks() {
+        val list = autonomousLinks.value
+        if (list.isEmpty()) {
+            showMessage("No hay enlaces automáticos pendientes")
+            return
+        }
+        viewModelScope.launch {
+            val count = repository.executeAutoConnectBatch(list, minConfidence = 70)
+            showMessage("$count enlace(s) entre árboles conectados automáticamente")
         }
     }
 
@@ -458,6 +621,39 @@ class LinajeViewModel(
                 candidate.personA.fullName,
                 candidate.personB.fullName,
                 candidate.reasons
+            )
+            _isAiLoading.value = false
+        }
+    }
+
+    fun runTreeEnrichmentAi(person: PersonEntity) {
+        val state = treeState.value
+        val rel = KinshipGraphEngine.resolveExtendedRelatives(person.id, state.persons, state.families, state.children)
+        val relSummary = "${rel.parents.size} padres, ${rel.spouses.size} uniones, ${rel.children.size} hijos, ${rel.siblings.size} hermanos, ${rel.auntsUncles.size} tíos"
+        val branchesSummary = treeBranches.value.joinToString(", ") { "${it.branchName} (${it.personCount})" }
+        viewModelScope.launch {
+            _isAiLoading.value = true
+            _aiEnrichmentResult.value = aiRepository.suggestTreeEnrichmentAndLinks(
+                personName = person.fullName,
+                relativesSummary = relSummary,
+                branchesSummary = branchesSummary
+            )
+            _isAiLoading.value = false
+        }
+    }
+
+    fun buildStoryChronicleAi(personId: String) {
+        val state = treeState.value
+        val person = state.persons.firstOrNull { it.id == personId } ?: return
+        val timeline = state.events.filter { it.personId == personId }
+            .joinToString("; ") { "${it.eventType} ${it.dateDisplay} ${it.placeNormalized}" }
+        val mediaCount = state.sources.count { it.personId == personId }
+        viewModelScope.launch {
+            _isAiLoading.value = true
+            _aiChronicleResult.value = aiRepository.buildFamilyStoryChronicle(
+                personName = person.fullName,
+                timelineSummary = timeline,
+                mediaCount = mediaCount
             )
             _isAiLoading.value = false
         }

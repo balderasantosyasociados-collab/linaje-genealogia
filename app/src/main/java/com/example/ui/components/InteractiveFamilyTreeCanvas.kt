@@ -264,38 +264,49 @@ fun InteractiveFamilyTreeCanvas(
                     val cW = KinshipGraphEngine.CARD_WIDTH_DP.dp.toPx()
                     val cH = KinshipGraphEngine.CARD_HEIGHT_DP.dp.toPx()
 
-                    // Spouse bridges
+                    // Spouse bridges (supports 1->N multiple wives or husbands without crossing cards)
                     graphLayout.spouseEdges.forEach { edge ->
                         val n1 = nodeById[edge.partner1Id] ?: return@forEach
                         val n2 = nodeById[edge.partner2Id] ?: return@forEach
                         val left = if (n1.xDp <= n2.xDp) n1 else n2
                         val right = if (n1.xDp <= n2.xDp) n2 else n1
-
-                        val pStart = Offset(left.xDp.dp.toPx() + cW, left.yDp.dp.toPx() + cH * 0.5f)
-                        val pEnd = Offset(right.xDp.dp.toPx(), right.yDp.dp.toPx() + cH * 0.5f)
-                        val mid = Offset((pStart.x + pEnd.x) / 2f, (pStart.y + pEnd.y) / 2f)
-
+                        val isNonAdjacent = kotlin.math.abs(right.xDp - left.xDp) > (KinshipGraphEngine.CARD_WIDTH_DP + 65f)
                         val isDivorced = edge.unionType == UnionType.DIVORCED
-                        drawLine(
-                            color = if (isDivorced) secondaryColor else tertiaryColor,
-                            start = pStart,
-                            end = pEnd,
-                            strokeWidth = 2.6.dp.toPx(),
-                            pathEffect = if (isDivorced) PathEffect.dashPathEffect(floatArrayOf(10f, 8f)) else null,
-                            cap = StrokeCap.Round
-                        )
-                        // Union badge circle
-                        drawCircle(
-                            color = surfaceColor,
-                            radius = 7.dp.toPx(),
-                            center = mid
-                        )
-                        drawCircle(
-                            color = if (isDivorced) secondaryColor else tertiaryColor,
-                            radius = 7.dp.toPx(),
-                            center = mid,
-                            style = Stroke(width = 2.dp.toPx())
-                        )
+                        val edgeColor = if (isDivorced) secondaryColor else tertiaryColor
+                        val dashEffect = if (isDivorced) PathEffect.dashPathEffect(floatArrayOf(10f, 8f)) else null
+
+                        if (isNonAdjacent) {
+                            val pStart = Offset(left.xDp.dp.toPx() + cW * 0.5f, left.yDp.dp.toPx())
+                            val pEnd = Offset(right.xDp.dp.toPx() + cW * 0.5f, right.yDp.dp.toPx())
+                            val ctrlY = minOf(pStart.y, pEnd.y) - 34.dp.toPx()
+                            val mid = Offset((pStart.x + pEnd.x) / 2f, ctrlY + 14.dp.toPx())
+                            val arcPath = Path().apply {
+                                moveTo(pStart.x, pStart.y)
+                                quadraticTo((pStart.x + pEnd.x) / 2f, ctrlY, pEnd.x, pEnd.y)
+                            }
+                            drawPath(
+                                path = arcPath,
+                                color = edgeColor,
+                                style = Stroke(width = 2.4.dp.toPx(), pathEffect = dashEffect, cap = StrokeCap.Round)
+                            )
+                            drawCircle(color = surfaceColor, radius = 6.dp.toPx(), center = mid)
+                            drawCircle(color = edgeColor, radius = 6.dp.toPx(), center = mid, style = Stroke(width = 2.dp.toPx()))
+                        } else {
+                            val pStart = Offset(left.xDp.dp.toPx() + cW, left.yDp.dp.toPx() + cH * 0.5f)
+                            val pEnd = Offset(right.xDp.dp.toPx(), right.yDp.dp.toPx() + cH * 0.5f)
+                            val mid = Offset((pStart.x + pEnd.x) / 2f, (pStart.y + pEnd.y) / 2f)
+
+                            drawLine(
+                                color = edgeColor,
+                                start = pStart,
+                                end = pEnd,
+                                strokeWidth = 2.6.dp.toPx(),
+                                pathEffect = dashEffect,
+                                cap = StrokeCap.Round
+                            )
+                            drawCircle(color = surfaceColor, radius = 7.dp.toPx(), center = mid)
+                            drawCircle(color = edgeColor, radius = 7.dp.toPx(), center = mid, style = Stroke(width = 2.dp.toPx()))
+                        }
                     }
 
                     // Parent-to-child curved connectors

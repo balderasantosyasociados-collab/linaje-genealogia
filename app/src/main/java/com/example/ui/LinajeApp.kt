@@ -56,9 +56,11 @@ private fun AppTab.icon(selected: Boolean): ImageVector = when (this) {
 fun LinajeApp(viewModel: LinajeViewModel) {
     val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
     val treeState by viewModel.treeState.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val searchFilter by viewModel.searchFilter.collectAsStateWithLifecycle()
     val fuzzyMatches by viewModel.fuzzyMatches.collectAsStateWithLifecycle()
     val smartMatches by viewModel.smartMatches.collectAsStateWithLifecycle()
+    val treeBranches by viewModel.treeBranches.collectAsStateWithLifecycle()
+    val autonomousLinks by viewModel.autonomousLinks.collectAsStateWithLifecycle()
     val kinshipPersonAId by viewModel.kinshipPersonAId.collectAsStateWithLifecycle()
     val kinshipPersonBId by viewModel.kinshipPersonBId.collectAsStateWithLifecycle()
     val kinshipResult by viewModel.kinshipResult.collectAsStateWithLifecycle()
@@ -68,6 +70,8 @@ fun LinajeApp(viewModel: LinajeViewModel) {
     val aiOcrResult by viewModel.aiOcrResult.collectAsStateWithLifecycle()
     val aiPhotoResult by viewModel.aiPhotoResult.collectAsStateWithLifecycle()
     val aiMatchInsight by viewModel.aiMatchInsight.collectAsStateWithLifecycle()
+    val aiEnrichmentResult by viewModel.aiEnrichmentResult.collectAsStateWithLifecycle()
+    val aiChronicleResult by viewModel.aiChronicleResult.collectAsStateWithLifecycle()
     val isAiLoading by viewModel.isAiLoading.collectAsStateWithLifecycle()
     val dnaCmInput by viewModel.dnaCmInput.collectAsStateWithLifecycle()
     val dnaEstimates by viewModel.dnaEstimates.collectAsStateWithLifecycle()
@@ -143,9 +147,11 @@ fun LinajeApp(viewModel: LinajeViewModel) {
                 when (activeTab) {
                     AppTab.TREE -> TreeScreen(
                         state = treeState,
+                        branches = treeBranches,
                         kinshipPersonAId = kinshipPersonAId,
                         kinshipPersonBId = kinshipPersonBId,
                         kinshipResult = kinshipResult,
+                        aiEnrichmentResult = aiEnrichmentResult,
                         onSelectPerson = viewModel::selectPerson,
                         onSetRootPerson = viewModel::setRootPerson,
                         onSetViewMode = viewModel::setViewMode,
@@ -153,23 +159,38 @@ fun LinajeApp(viewModel: LinajeViewModel) {
                         onSavePerson = viewModel::savePerson,
                         onDeletePerson = viewModel::deletePerson,
                         onAddRelative = viewModel::addRelative,
+                        onConnectExistingRelative = viewModel::connectExistingRelative,
+                        onUpdateFamilyUnion = viewModel::updateFamilyUnion,
+                        onCreateBranch = viewModel::createBranch,
+                        onRunAiEnrichment = viewModel::runTreeEnrichmentAi,
                         onAddEvent = viewModel::addEvent,
                         onSelectKinshipPersons = viewModel::setKinshipPersons,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     AppTab.SEARCH -> SearchMatchesScreen(
-                        query = searchQuery,
+                        searchFilter = searchFilter,
                         fuzzyMatches = fuzzyMatches,
                         smartMatches = smartMatches,
+                        treeBranches = treeBranches,
+                        autonomousLinks = autonomousLinks,
                         aiInsight = aiMatchInsight,
                         isAiLoading = isAiLoading,
                         maskLiving = treeState.publicPrivacyMode,
-                        onQueryChange = viewModel::updateSearchQuery,
+                        onUpdateFilter = viewModel::updateSearchFilter,
+                        onClearFilters = viewModel::clearSearchFilters,
                         onFocusInTree = { person ->
                             viewModel.setRootPerson(person.id)
                             viewModel.selectPerson(person.id)
                             viewModel.selectTab(AppTab.TREE)
                         },
+                        onFocusBranchAnchor = { anchorId ->
+                            viewModel.setRootPerson(anchorId)
+                            viewModel.selectPerson(anchorId)
+                            viewModel.selectTab(AppTab.TREE)
+                        },
+                        onImportExternalTree = viewModel::importExternalTreeAndAutoScan,
+                        onApplyAutonomousLink = viewModel::applyAutonomousLink,
+                        onAutoConnectAll = viewModel::autoConnectAllSafeLinks,
                         onMergeDuplicate = viewModel::mergeDuplicate,
                         onDismissMatch = viewModel::dismissMatch,
                         onRequestAiInsight = viewModel::runSmartMatchInsight,
@@ -194,13 +215,17 @@ fun LinajeApp(viewModel: LinajeViewModel) {
                         sources = treeState.sources,
                         aiOcrResult = aiOcrResult,
                         aiPhotoResult = aiPhotoResult,
+                        aiChronicleResult = aiChronicleResult,
                         isAiLoading = isAiLoading,
                         dnaCmInput = dnaCmInput,
                         dnaEstimates = dnaEstimates,
                         rawDnaSummary = rawDnaSummary,
                         onAddSource = viewModel::addSource,
+                        onUpdateSource = viewModel::updateSource,
+                        onDeleteSource = viewModel::deleteSource,
                         onRunOcr = viewModel::runOcrAnalysis,
                         onRunPhotoRestore = viewModel::runPhotoRestoration,
+                        onBuildStoryChronicle = viewModel::buildStoryChronicleAi,
                         onUpdateDnaCm = viewModel::updateDnaCmInput,
                         onParseRawDna = viewModel::parseRawDna,
                         modifier = Modifier.weight(1f).fillMaxHeight()

@@ -52,6 +52,16 @@ data class KinshipResult(
     val degreesOfSeparation: Int
 )
 
+data class ExtendedRelatives(
+    val parents: List<Pair<PersonEntity, String>>,
+    val spouses: List<Triple<PersonEntity, FamilyEntity, String>>,
+    val children: List<Pair<PersonEntity, String>>,
+    val siblings: List<Pair<PersonEntity, Boolean>>, // person to isHalfSibling
+    val auntsUncles: List<PersonEntity>,
+    val grandparents: List<PersonEntity>,
+    val cousins: List<PersonEntity>
+)
+
 object KinshipGraphEngine {
 
     const val CARD_WIDTH_DP = 188f
@@ -177,16 +187,29 @@ object KinshipGraphEngine {
             val sortedIds = ids.sortedBy { personMap[it]?.birthYear ?: 1950 }
             for (pid in sortedIds) {
                 if (pid !in remaining) continue
-                ordered.add(pid)
-                remaining.remove(pid)
-                // Place spouse immediately next to pid if in same gen
-                val spouseId = families
+                val spouseIds = families
                     .filter { it.partner1Id == pid || it.partner2Id == pid }
                     .mapNotNull { if (it.partner1Id == pid) it.partner2Id else it.partner1Id }
-                    .firstOrNull { it in remaining }
-                if (spouseId != null) {
-                    ordered.add(spouseId)
-                    remaining.remove(spouseId)
+                    .filter { it in remaining }
+                    .distinct()
+                if (spouseIds.size >= 2) {
+                    // Place first spouse to the left, anchor in center, remaining spouses to the right
+                    val firstSpouse = spouseIds.first()
+                    ordered.add(firstSpouse)
+                    remaining.remove(firstSpouse)
+                    ordered.add(pid)
+                    remaining.remove(pid)
+                    spouseIds.drop(1).forEach { sp ->
+                        ordered.add(sp)
+                        remaining.remove(sp)
+                    }
+                } else {
+                    ordered.add(pid)
+                    remaining.remove(pid)
+                    spouseIds.forEach { sp ->
+                        ordered.add(sp)
+                        remaining.remove(sp)
+                    }
                 }
             }
             placedInRow[gen] = ordered
@@ -425,5 +448,85 @@ object KinshipGraphEngine {
         }
 
         return KinshipResult(label, steps, edgeTypes.size)
+    }
+
+    fun resolveExtendedRelatives(
+        personId: String,
+        persons: List<PersonEntity>,
+        families: List<FamilyEntity>,
+        children: List<FamilyChildEntity>
+    ): ExtendedRelatives {
+        val personMap = persons.associateBy { it.id }
+
+        fun parentsOf(targetId: String): List<Pair<PersonEntity, String>> {
+            val links = children.filter { it.childId == targetId }
+            return links.flatMap { link ->
+                val fam = families.firstOrNull { it.id == link.familyId }
+                listOfNotNull(fam?.partner1Id, fam?.partner2Id).mapNotNull { pid ->
+                    personMap[pid]?.let { it to link.relationshipType }
+                }
+            }.distinctBy { it.first.id }
+        }
+
+        fun siblingsOf(targetId: String): List<Pair<PersonEntity, Boolean>> {
+            val myFamIds = children.filter { it.childId == targetId }.map { it.familyId }.toSet()
+            val myParentIds = parentsOf(targetId).map { it.first.id }.toSet()
+            if (myFamIds.isEmpty() && myParentIds.isEmpty()) return emptyList()
+
+            val fullSibIds = children
+                .filter { it.familyId in myFamIds && it.childId != targetId }
+                .map { it.childId }
+                .toSet()
+
+            val parentFams = families.filter {
+                it.partner1Id in myParentIds || it.partner2Id in myParentIds
+            }.map { it.id }.toSet()
+
+            val halfSibIds = children
+                .filter { it.familyId in parentFams && it.childId != targetId && it.childId !in fullSibIds }
+                .map { it.childId }
+                .toSet()
+
+            val result = mutableListOf<Pair<PersonEntity, Boolean>>()
+            fullSibIds.mapNotNull { personMap[it] }.forEach { result.add(it to false) }
+            halfSibIds.mapNotNull { personMap[it] }.forEach { result.add(it to true) }
+            return result.distinctBy { it.first.id }
+        }
+
+        val myParents = parentsOf(personId)
+        val spouseFams = families.filter { it.partner1Id == personId || it.partner2Id == personId }
+        val mySpouses = spouseFams.mapNotNull { fam ->
+            val spId = if (fam.partner1Id == personId) fam.partner2Id else fam.partner1Id
+            val partner = spId?.let { personMap[it] } ?: return@mapNotNull null
+            val uLabel = UnionType.entries.firstOrNull { it.name == fam.unionType }?.labelEs ?: "Unión"
+            Triple(partner, fam, uLabel)
+        }
+        val myChildren = spouseFams.flatMap { fam ->
+            children.filter { it.familyId == fam.id }.mapNotNull { link ->
+                personMap[link.childId]?.let { it to link.relationshipType }
+            }
+        }.distinctBy { it.first.id }
+
+        val mySiblings = siblingsOf(personId)
+        val myGrandparents = myParents.flatMap { (par, _) -> parentsOf(par.id).map { it.first } }
+            .distinctBy { it.id }
+        val myAuntsUncles = myParents.flatMap { (par, _) -> siblingsOf(par.id).map { it.first } }
+            .distinctBy { it.id }
+        val myCousins = myAuntsUncles.flatMap { auntUncle ->
+            val auFams = families.filter { it.partner1Id == auntUncle.id || it.partner2Id == auntUncle.id }
+            auFams.flatMap { fam ->
+                children.filter { it.familyId == fam.id }.mapNotNull { personMap[it.childId] }
+            }
+        }.filter { it.id != personId }.distinctBy { it.id }
+
+        return ExtendedRelatives(
+            parents = myParents,
+            spouses = mySpouses,
+            children = myChildren,
+            siblings = mySiblings,
+            auntsUncles = myAuntsUncles,
+            grandparents = myGrandparents,
+            cousins = myCousins
+        )
     }
 }
