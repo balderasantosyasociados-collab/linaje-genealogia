@@ -10,6 +10,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +67,7 @@ private enum class MigrationSubTab(val label: String) {
     NEO4J("Neo4j Cypher")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MigrationAndSchemaScreen(
     pendingGedcom: GedcomImportResult?,
@@ -226,7 +229,10 @@ fun MigrationAndSchemaScreen(
                                 pendingGedcom.warnings.forEach { w ->
                                     Text("⚠ $w", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     Button(
                                         onClick = { onCommitImport(false) },
                                         enabled = pendingGedcom.persons.isNotEmpty(),

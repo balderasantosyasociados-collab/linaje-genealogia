@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +56,7 @@ import com.example.data.repository.AiAnalysisResult
 import com.example.domain.genealogy.FuzzySearchMatch
 import com.example.domain.genealogy.SmartMatchCandidate
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchMatchesScreen(
     query: String,
@@ -109,7 +112,10 @@ fun SearchMatchesScreen(
                         .testTag("fuzzy_search_input")
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     FilterChip(
                         selected = !showOnlySmartMatches,
                         onClick = { showOnlySmartMatches = false },
@@ -292,6 +298,7 @@ private fun FuzzyMatchCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SmartMatchCard(
     candidate: SmartMatchCandidate,
@@ -334,7 +341,10 @@ private fun SmartMatchCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Button(onClick = onMerge) {
                     Icon(Icons.AutoMirrored.Filled.MergeType, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))

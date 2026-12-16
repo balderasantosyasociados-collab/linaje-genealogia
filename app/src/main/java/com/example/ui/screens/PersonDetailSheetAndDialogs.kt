@@ -107,6 +107,7 @@ fun PersonDetailContent(
 ) {
     val isMasked = maskLiving && (person.isLiving || person.privacyLevel == PrivacyLevel.PRIVATE_LIVING.name)
     var showAddEvent by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -209,7 +210,7 @@ fun PersonDetailContent(
                     Text("Editar")
                 }
                 OutlinedButton(
-                    onClick = onDelete,
+                    onClick = { showDeleteConfirm = true },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.testTag("detail_delete_person")
                 ) {
@@ -222,7 +223,10 @@ fun PersonDetailContent(
             Spacer(Modifier.height(12.dp))
             Text("Vincular familiar directo", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 RelativeAddKind.entries.forEach { kind ->
                     FilterChip(
                         selected = false,
@@ -393,6 +397,34 @@ fun PersonDetailContent(
             onSave = { type, date, approx, place, desc ->
                 onAddEvent(type, date, approx, place, desc)
                 showAddEvent = false
+            }
+        )
+    }
+
+    if (showDeleteConfirm) {
+        BackHandler { showDeleteConfirm = false }
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Eliminar perfil del árbol") },
+            text = {
+                Text(
+                    "Se eliminará a ${person.fullName} junto con sus vínculos directos. Podrás revertirlo desde el historial de Auditoría."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDelete()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_delete_person_btn")
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancelar") }
             }
         )
     }
@@ -656,6 +688,7 @@ private fun AddEventDialog(
     onDismiss: () -> Unit,
     onSave: (type: String, date: String, approx: Boolean, place: String, desc: String) -> Unit
 ) {
+    BackHandler { onDismiss() }
     var selectedType by remember { mutableStateOf(EventType.MIGRATION) }
     var date by remember { mutableStateOf("") }
     var approx by remember { mutableStateOf(false) }
@@ -666,20 +699,23 @@ private fun AddEventDialog(
         onDismissRequest = onDismiss,
         title = { Text("Nuevo evento histórico") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(EventType.MIGRATION, EventType.BAPTISM, EventType.CENSUS).forEach { t ->
                         FilterChip(selected = selectedType == t, onClick = { selectedType = t }, label = { Text(t.labelEs) })
                     }
                 }
-                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Fecha (ej. 1914 o abt. 1920)") }, singleLine = true)
+                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Fecha (ej. 1914 o abt. 1920)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = approx, onCheckedChange = { approx = it })
                     Spacer(Modifier.width(8.dp))
                     Text("Aproximada", style = MaterialTheme.typography.bodySmall)
                 }
-                OutlinedTextField(value = place, onValueChange = { place = it }, label = { Text("Lugar normalizado") }, singleLine = true)
-                OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Descripción") }, maxLines = 2)
+                OutlinedTextField(value = place, onValueChange = { place = it }, label = { Text("Lugar normalizado") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Descripción") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
