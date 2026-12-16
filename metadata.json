@@ -1,0 +1,6 @@
+{
+  "name": "Linaje",
+  "description": "Plataforma de genealogía familiar con constructor visual de árbol genealógico, migración e importación GEDCOM (MyHeritage), búsqueda fonética, control de privacidad, auditoría e indexación documental con IA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
